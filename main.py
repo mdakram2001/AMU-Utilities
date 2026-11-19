@@ -140,9 +140,8 @@ async def grid_path_builder_legacy(request: Request):
 @app.get("/chat-amu", response_class=HTMLResponse)
 async def chat_amu_page(request: Request):
     """
-    Loads and renders the ChatAMU application (chat-amu.py).
+    Loads and renders the ChatAMU application.
     """
-    ensure_streamlit_running()
     return templates.TemplateResponse(
         request=request,
         name="chat_amu.html",
