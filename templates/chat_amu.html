@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatAMU</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0e2a27;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        .iframe-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #f4f8f6;
+        }
+
+        #chat-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        #chat-frame.loaded {
+            opacity: 1;
+        }
+
+        .chat-loading-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #0e2a27;
+            color: #e6f1ee;
+            z-index: 20;
+            transition: opacity 0.3s ease;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .chat-loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loader-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(200, 150, 62, 0.25);
+            border-top: 4px solid #c8963e;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1.5rem;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loader-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            color: #fff;
+            letter-spacing: -0.02em;
+        }
+
+        .loader-desc {
+            font-size: 0.95rem;
+            color: #9fbfb8;
+            max-width: 360px;
+            line-height: 1.5;
+        }
+
+        .loader-progress {
+            margin-top: 1.5rem;
+            font-size: 0.85rem;
+            color: #c8963e;
+            font-family: monospace;
+        }
+
+        .btn-retry {
+            margin-top: 1.8rem;
+            display: none;
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            background: rgba(255, 255, 255, 0.1);
+            color: #e6f1ee;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .btn-retry:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="iframe-container">
+        <div id="chatLoader" class="chat-loading-overlay">
+            <div class="loader-spinner"></div>
+            <div class="loader-title">Starting ChatAMU</div>
+            <div class="loader-desc">Initializing Streamlit runtime and document indexing tools...</div>
+            <div id="loaderStatus" class="loader-progress">Connecting to server...</div>
+            <a id="retryBtn" class="btn-retry" href="#">Open directly</a>
+        </div>
+        <iframe id="chat-frame" title="ChatAMU Application" data-port="{{ port }}"
+            allow="clipboard-read; clipboard-write"></iframe>
+    </div>
+
+    <script>
+        const frame = document.getElementById('chat-frame');
+        const streamlitPort = (frame && frame.dataset.port) || 8501;
+        const host = window.location.hostname || 'localhost';
+        const targetUrl = window.location.protocol + '//' + host + ':' + streamlitPort;
+        const healthUrl = targetUrl + '/_stcore/health';
+
+        const retryBtn = document.getElementById('retryBtn');
+        const loader = document.getElementById('chatLoader');
+        const loaderStatus = document.getElementById('loaderStatus');
+
+        retryBtn.href = targetUrl;
+
+        let attempts = 0;
+        const maxAttempts = 30;
+        let isLoaded = false;
+
+        function showApp() {
+            if (isLoaded) return;
+            isLoaded = true;
+            frame.src = targetUrl;
+            frame.onload = () => {
+                loader.classList.add('hidden');
+                frame.classList.add('loaded');
+            };
+            setTimeout(() => {
+                loader.classList.add('hidden');
+                frame.classList.add('loaded');
+            }, 1000);
+        }
+
+        function checkHealth() {
+            if (isLoaded) return;
+            attempts++;
+            loaderStatus.innerText = 'Connecting to ChatAMU server...';
+
+            fetch('/chat/health')
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.ready) {
+                        showApp();
+                    } else if (attempts >= maxAttempts) {
+                        loaderStatus.innerText = 'Server startup is taking longer than expected.';
+                        retryBtn.style.display = 'inline-block';
+                    } else {
+                        setTimeout(checkHealth, 800);
+                    }
+                })
+                .catch(() => {
+                    // Fallback to checking Streamlit directly
+                    fetch(healthUrl, { mode: 'no-cors' })
+                        .then(() => showApp())
+                        .catch(() => {
+                            if (attempts >= maxAttempts) {
+                                loaderStatus.innerText = 'Server startup is taking longer than expected.';
+                                retryBtn.style.display = 'inline-block';
+                            } else {
+                                setTimeout(checkHealth, 1000);
+                            }
+                        });
+                });
+        }
+
+        checkHealth();
+    </script>
+</body>
+
+</html>
