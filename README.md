@@ -110,3 +110,23 @@ Add the following configuration to your `claude_desktop_config.json`:
 **Md Ahmod Akram Choudhury**
 - LinkedIn: [md-ahmod-akram-choudhury](https://www.linkedin.com/in/md-ahmod-akram-choudhury/)
 - Website: [akramchy.me](https://akramchy.me)
+
+## ChatAMU
+
+Run one Uvicorn worker with persistent storage. Both pages use the AMU Utilities port.
+Set these values in the environment or an untracked project-root .env file.
+
+- CHATAMU_ADMIN_PASSWORD should be a long random URL-safe password.
+- OPENROUTER_API_KEY enables answers. LLM_MODEL defaults to openrouter/free.
+- CHROMA_DB_PATH defaults to ./artifacts/chroma_db. Persist this directory across deploys.
+
+Visit /admin/{password} over HTTPS. Keep the URL private. Browser history and proxy
+logs can retain the password. Redact /admin/ paths in upstream logs.
+The main import follows same-site links (MAX_PAGES defaults to 100 and MAX_CRAWL_DEPTH
+to 3). A successful rebuild replaces all sources. Additional URLs refresh a single
+public HTML page or PDF without following links. Only index public information.
+Chroma downloads its MiniLM embedding model on first use.
+
+Users visit /chat or /chat-amu. Each question and the retrieved excerpts go to
+OpenRouter. Source links show the retrieved pages. Run python -m unittest test_chatamu
+to exercise indexing and retrieval with sample pages and a simulated LLM response.
